@@ -210,3 +210,34 @@ func TestSafeActionSelf(t *testing.T) {
 		t.Error("a directory copied into itself")
 	}
 }
+
+func TestTrash(t *testing.T) {
+	root := tree(t, "a.txt")
+	path := filepath.Join(root, "a.txt")
+	h := &host{}
+	trash := func(cmd ...any) (fi.ActionResult, error) {
+		h.answers = map[string][]any{"confirm": {int64(1)}}
+		h.calls = nil
+		return Kind{}.Actions()["trash"].Run(context.Background(), h, fi.ActionArgs{
+			Context:    &fi.Context{Cwd: root, Path: root},
+			KindParams: fi.Params{"trashCommand": cmd},
+			Items:      []fi.Item{item(path)},
+		})
+	}
+
+	// The path after the arguments of the command; "go env" with a name it
+	// does not know prints an empty line.
+	res, err := trash("go", "env")
+	if err != nil || res.Flags != fi.RefreshItems {
+		t.Fatalf("trash: %+v %v", res, err)
+	}
+	if want := fmt.Sprint("goda_fi#kind#file#buffer_delete", []any{path}); !slices.Contains(h.calls, want) {
+		t.Errorf("calls: %q", h.calls)
+	}
+
+	// The command line in the error.
+	_, err = trash("go", "nosuchcommand")
+	if err == nil || !strings.HasPrefix(err.Error(), "go nosuchcommand "+path+": ") {
+		t.Errorf("error: %v", err)
+	}
+}

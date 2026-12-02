@@ -384,10 +384,10 @@ func (s *state) trash(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.Acti
 	}
 	for _, it := range a.Items {
 		path := pathOf(it)
-		args := append(slices.Clip(p.TrashCommand[1:]), path)
-		out, err := exec.CommandContext(ctx, p.TrashCommand[0], args...).CombinedOutput()
+		cmd := append(slices.Clip(p.TrashCommand), path)
+		out, err := exec.CommandContext(ctx, cmd[0], cmd[1:]...).CombinedOutput()
 		if err != nil {
-			return fi.ActionResult{}, fmt.Errorf("%s: %v: %s", strings.Join(append(p.TrashCommand, path), " "), err, strings.TrimSpace(string(out)))
+			return fi.ActionResult{}, fmt.Errorf("%s: %v: %s", strings.Join(cmd, " "), err, strings.TrimSpace(string(out)))
 		}
 		_, _ = script.Call(ctx, h, "goda_fi#kind#file#buffer_delete", path)
 	}
