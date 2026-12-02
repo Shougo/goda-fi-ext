@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -339,7 +340,7 @@ func (s *state) clipPaste(action string) func(context.Context, sdk.Host, fi.Acti
 			return fi.ActionResult{}, err
 		}
 		var paths []string
-		for _, p := range strings.Split(reg, "\n") {
+		for p := range strings.SplitSeq(reg, "\n") {
 			if p = strings.TrimSpace(p); p != "" {
 				paths = append(paths, p)
 			}
@@ -383,7 +384,7 @@ func (s *state) trash(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.Acti
 	}
 	for _, it := range a.Items {
 		path := pathOf(it)
-		args := append(append([]string(nil), p.TrashCommand[1:]...), path)
+		args := append(slices.Clip(p.TrashCommand[1:]), path)
 		out, err := exec.CommandContext(ctx, p.TrashCommand[0], args...).CombinedOutput()
 		if err != nil {
 			return fi.ActionResult{}, fmt.Errorf("%s: %v: %s", strings.Join(append(p.TrashCommand, path), " "), err, strings.TrimSpace(string(out)))
@@ -446,7 +447,7 @@ func (s *state) newFiles(dirs bool) func(context.Context, sdk.Host, fi.ActionArg
 		}
 		var history []done
 		search := ""
-		for _, name := range strings.Split(in, ",") {
+		for name := range strings.SplitSeq(in, ",") {
 			if name = strings.TrimSpace(name); name == "" {
 				continue
 			}
@@ -486,7 +487,7 @@ func (s *state) newFiles(dirs bool) func(context.Context, sdk.Host, fi.ActionArg
 
 func (s *state) undo(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
 	s.mu.Lock()
-	history := append([]done(nil), s.history...)
+	history := slices.Clone(s.history)
 	s.mu.Unlock()
 	if len(history) == 0 {
 		message(ctx, h, "Nothing to undo.")
@@ -505,8 +506,7 @@ func (s *state) undo(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.Actio
 	}
 	var redo []done
 	search := ""
-	for i := len(history) - 1; i >= 0; i-- {
-		d := history[i]
+	for _, d := range slices.Backward(history) {
 		switch d.name {
 		case "copy", "link", "newFile", "newDirectory":
 			if err := os.RemoveAll(d.dest); err != nil {

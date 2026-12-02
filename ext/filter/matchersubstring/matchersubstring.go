@@ -7,6 +7,7 @@ package matchersubstring
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -169,7 +170,7 @@ func highlight(it fi.Item, ts []token, ignoreCase bool, group string) fi.Item {
 	if ignoreCase {
 		key = strings.ToLower(text)
 	}
-	hls := append([]fi.Highlight(nil), it.Highlights...)
+	hls := slices.Clone(it.Highlights)
 	for _, t := range ts {
 		if t.mode == negate || t.value == "" {
 			continue

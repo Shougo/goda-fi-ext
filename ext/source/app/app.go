@@ -153,7 +153,7 @@ func locales(getenv func(string) string) []string {
 // NotShowIn.
 func desktops(getenv func(string) string) []string {
 	var ds []string
-	for _, d := range strings.Split(getenv("XDG_CURRENT_DESKTOP"), ":") {
+	for d := range strings.SplitSeq(getenv("XDG_CURRENT_DESKTOP"), ":") {
 		if d != "" {
 			ds = append(ds, d)
 		}

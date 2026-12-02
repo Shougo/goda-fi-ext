@@ -6,6 +6,7 @@ package linestream
 
 import (
 	"bufio"
+	"bytes"
 	"io"
 	"time"
 )
@@ -43,7 +44,7 @@ func Read(r io.Reader, maxLine int, line func([]byte) bool, tick func() bool) er
 			}
 		}
 		for sc.Scan() {
-			lines = append(lines, append([]byte(nil), sc.Bytes()...))
+			lines = append(lines, bytes.Clone(sc.Bytes()))
 			if len(lines) >= 64 || len(ch) == 0 {
 				if !send(batch{lines: lines}) {
 					return

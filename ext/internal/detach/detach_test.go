@@ -19,7 +19,7 @@ func TestStartSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b []byte
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		var err error
 		if b, err = os.ReadFile(out); err == nil {
 			break
