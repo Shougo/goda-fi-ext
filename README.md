@@ -63,7 +63,14 @@ ext/source/line (ddu-source-line): the lines of the buffer, from the cursor line
 
 ### register
 
-ext/source/register (ddu-source-register): the registers that are not empty, of the kind "word".
+ext/source/register (ddu-source-register): the registers that are not empty, of the kind "word". Params: history (0): a clipboard history of this many texts, the first items ("~: text", the last first): the clipboard (the register `"+`) is added when the source gathers and it is not the last one (a text already there moves to the top), and the oldest are dropped. A text pasted (append, insert, feedkeys, yank) moves to the top too, to be used again. It is kept in Vim while it runs, not in a file.
+
+```vim
+call goda_fi#start(#{
+      \ sources: ['register'],
+      \ sourceParams: #{register: #{history: 100}},
+      \ })
+```
 
 ### app
 

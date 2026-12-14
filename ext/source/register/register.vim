@@ -41,3 +41,51 @@ function! s:strip_special(line) abort
   endfor
   return join(out, '')
 endfunction
+
+" The history (params.history): the texts of the clipboard (the register "+)
+" seen when the source gathers, the last first, at most {max}. Kept while Vim
+" runs, also across a source of the script again (a new binary), not in a
+" file.
+let s:history = get(s:, 'history', [])
+" The clipboard when it was last seen: added again only when it changes, not
+" when a text pasted (_history_use()) went before it.
+let s:seen = get(s:, 'seen', [])
+
+" The history of {max} texts, with the clipboard now if it changed: {contents,
+" type}.
+function! goda_fi#source#register#_history(max) abort
+  if has('clipboard')
+    try
+      let info = getreginfo('+')
+      let contents = map(copy(get(info, 'regcontents', [])),
+            \ {_, l -> s:strip_special(l)})
+      if !empty(contents) && contents !=# [''] && contents !=# s:seen
+        let s:seen = contents
+        call filter(s:history, {_, h -> h.contents !=# contents})
+        call insert(s:history,
+              \ {'contents': contents, 'type': get(info, 'regtype', 'v')})
+      endif
+    catch
+      " No clipboard (no provider of Neovim): the history as it is.
+    endtry
+  endif
+  if len(s:history) > a:max
+    call remove(s:history, a:max, -1)
+  endif
+  return s:history
+endfunction
+
+" The texts {texts} (pasted, to be used again) go first in the history, in
+" their order; those not there are not added.
+function! goda_fi#source#register#_history_use(texts) abort
+  let used = []
+  for text in a:texts
+    for i in range(len(s:history))
+      if join(s:history[i].contents, "\n") ==# text
+        call add(used, remove(s:history, i))
+        break
+      endif
+    endfor
+  endfor
+  let s:history = used + s:history
+endfunction
