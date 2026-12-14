@@ -42,10 +42,10 @@ function! s:strip_special(line) abort
   return join(out, '')
 endfunction
 
-" The history (params.history): the texts of the clipboard (the register "+)
-" seen when the source gathers, the last first, at most {max}. Kept while Vim
-" runs, also across a source of the script again (a new binary), not in a
-" file.
+" The history (params.clipboardHistory): the texts of the clipboard (the
+" register "+) seen when the source gathers, the last first, at most {max}.
+" Kept while Vim runs, also across a source of the script again (a new
+" binary), not in a file.
 let s:history = get(s:, 'history', [])
 " The clipboard when it was last seen: added again only when it changes, not
 " when a text pasted (_history_use()) went before it.

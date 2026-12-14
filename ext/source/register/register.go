@@ -1,7 +1,7 @@
 // Package register is the source "register" of goda-fi.vim, as
 // ddu-source-register: the registers that are not empty, of the kind "word".
-// With params.history, the texts the clipboard had before come first, as a
-// clipboard history; a text pasted goes first in it.
+// With params.clipboardHistory, the texts the clipboard had before come
+// first, as a clipboard history; a text pasted goes first in it.
 package register
 
 import (
@@ -32,13 +32,13 @@ func (source) Kind() string { return "word" }
 
 // Params are the source params.
 type Params struct {
-	// History: the clipboard (the register "+) is kept in a history of
-	// this many texts when the source gathers and it is not the last one;
-	// they are the first items, the last first ("~: text"). A text pasted
-	// (the actions append, insert, feedkeys and yank) goes first in the
-	// history, to be used again. 0: no history.
-	// The history is kept in Vim while it runs, not in a file.
-	History int `json:"history"`
+	// ClipboardHistory: the clipboard (the register "+) is kept in a
+	// history of this many texts when the source gathers and it is not the
+	// last one; they are the first items, the last first ("~: text"). A
+	// text pasted (the actions append, insert, feedkeys and yank) goes
+	// first in the history, to be used again. 0: no history. The history
+	// is kept in Vim while it runs, not in a file.
+	ClipboardHistory int `json:"clipboardHistory"`
 }
 
 type reg struct {
@@ -53,8 +53,8 @@ func (source) Gather(ctx context.Context, h sdk.Host, a fi.GatherArgs, emit func
 		return err
 	}
 	var regs []reg
-	if p.History > 0 {
-		raw, err := script.Call(ctx, h, "goda_fi#source#register#_history", p.History)
+	if p.ClipboardHistory > 0 {
+		raw, err := script.Call(ctx, h, "goda_fi#source#register#_history", p.ClipboardHistory)
 		if err != nil {
 			return err
 		}
@@ -112,7 +112,7 @@ func (source) Actions() map[string]fi.Action {
 				return res, err
 			}
 			var p Params
-			if err := fi.Decode(a.SourceParams, &p); err != nil || p.History <= 0 {
+			if err := fi.Decode(a.SourceParams, &p); err != nil || p.ClipboardHistory <= 0 {
 				return res, err
 			}
 			texts := make([]string, 0, len(a.Items))

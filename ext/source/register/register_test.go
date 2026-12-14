@@ -57,7 +57,7 @@ func TestGather(t *testing.T) {
 		t.Errorf("word %q", items[0].Word)
 	}
 	if max != -1 {
-		t.Errorf("history asked without params.history: %d", max)
+		t.Errorf("history asked without params.clipboardHistory: %d", max)
 	}
 }
 
@@ -71,7 +71,7 @@ func TestGatherHistory(t *testing.T) {
 		},
 		max: &max,
 	}
-	items := gather(t, h, fi.Params{"history": 50})
+	items := gather(t, h, fi.Params{"clipboardHistory": 50})
 	if max != 50 {
 		t.Errorf("max %d", max)
 	}
@@ -123,7 +123,7 @@ func TestActionsUseHistory(t *testing.T) {
 		params fi.Params
 		used   []string
 	}{
-		{fi.Params{"history": 10}, []string{"a\\nb", "c"}},
+		{fi.Params{"clipboardHistory": 10}, []string{"a\\nb", "c"}},
 		{nil, nil},
 	} {
 		var calls, used []string
@@ -139,5 +139,16 @@ func TestActionsUseHistory(t *testing.T) {
 		if len(used) != len(tc.used) || (len(used) > 0 && (used[0] != tc.used[0] || used[1] != tc.used[1])) {
 			t.Errorf("%v: used %q, want %q", tc.params, used, tc.used)
 		}
+	}
+}
+
+// TestParams: the field of a Go configuration is the param clipboardHistory.
+func TestParams(t *testing.T) {
+	var p Params
+	if err := fi.Decode(Params{ClipboardHistory: 60}, &p); err != nil || p.ClipboardHistory != 60 {
+		t.Errorf("%+v %v", p, err)
+	}
+	if err := fi.Decode(fi.Params{"history": 1}, &p); err == nil {
+		t.Error("the old name history is accepted")
 	}
 }
