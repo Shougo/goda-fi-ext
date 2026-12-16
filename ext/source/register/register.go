@@ -22,10 +22,11 @@ var vimSrc []byte
 
 var script = vimscript.New("autoload/goda_fi/source/register.vim", vimSrc)
 
-type source struct{}
+type source struct{ p Params }
 
-// New returns the source.
-func New() fi.Source { return source{} }
+// New returns the source with p; the source params of the options go over
+// them.
+func New(p Params) fi.Source { return source{p} }
 
 func (source) Name() string { return "register" }
 func (source) Kind() string { return "word" }
@@ -47,8 +48,8 @@ type reg struct {
 	Type     string   `json:"type"`
 }
 
-func (source) Gather(ctx context.Context, h sdk.Host, a fi.GatherArgs, emit func([]fi.Item) error) error {
-	var p Params
+func (s source) Gather(ctx context.Context, h sdk.Host, a fi.GatherArgs, emit func([]fi.Item) error) error {
+	p := s.p
 	if err := fi.Decode(a.SourceParams, &p); err != nil {
 		return err
 	}

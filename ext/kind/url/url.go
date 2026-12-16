@@ -43,11 +43,24 @@ type Params struct {
 	ExternalOpener string `json:"externalOpener"`
 }
 
-// Kind is the kind "url".
-type Kind struct{}
+// DefaultParams are ddu-kind-url's.
+func DefaultParams() Params {
+	return Params{ExternalOpener: "systemopen"}
+}
 
-// New returns the kind, to add to the builder.
-func New() Kind { return Kind{} }
+// Kind is the kind "url".
+type Kind struct{ p Params }
+
+// New returns the kind with p over DefaultParams (the zero fields of p are
+// the defaults), to add to the builder; the kind params of the options go
+// over them.
+func New(p Params) Kind {
+	d := DefaultParams()
+	if p.ExternalOpener != "" {
+		d.ExternalOpener = p.ExternalOpener
+	}
+	return Kind{d}
+}
 
 func (Kind) Name() string { return "url" }
 
@@ -84,17 +97,17 @@ func action(desc string, run func(ctx context.Context, h sdk.Host, a fi.ActionAr
 }
 
 // Actions are ddu-kind-url's.
-func (Kind) Actions() map[string]fi.Action {
+func (k Kind) Actions() map[string]fi.Action {
 	return map[string]fi.Action{
-		"browse": action("Browse the URLs with an external browser (kindParams externalOpener).", browse),
+		"browse": action("Browse the URLs with an external browser (kindParams externalOpener).", k.browse),
 		"open":   action("Open the URLs as buffers (params: command \"edit\"), for netrw and the like.", open),
 		"yank":   action("Yank the URLs, one per line (params: register, v:register).", yank),
 		"fetch":  action("Request the URLs and show the responses in a buffer (params: method, headers, body, showStatus, showHeader).", fetch),
 	}
 }
 
-func browse(ctx context.Context, h sdk.Host, a fi.ActionArgs, urls []string) (fi.ActionFlags, error) {
-	p := Params{ExternalOpener: "systemopen"}
+func (k Kind) browse(ctx context.Context, h sdk.Host, a fi.ActionArgs, urls []string) (fi.ActionFlags, error) {
+	p := k.p
 	if err := fi.Decode(a.KindParams, &p); err != nil {
 		return fi.None, err
 	}

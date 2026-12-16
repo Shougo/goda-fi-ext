@@ -34,7 +34,7 @@ func (host) Cmd(context.Context, string) error            { return nil }
 func gather(t *testing.T, h host, params fi.Params) []fi.Item {
 	t.Helper()
 	var items []fi.Item
-	if err := New().Gather(context.Background(), h, fi.GatherArgs{SourceParams: params},
+	if err := New(Params{}).Gather(context.Background(), h, fi.GatherArgs{SourceParams: params},
 		func(it []fi.Item) error { items = append(items, it...); return nil }); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func (h useHost) Call(_ context.Context, fn string, args ...any) (any, error) {
 }
 
 func TestActionsUseHistory(t *testing.T) {
-	acts := New().(fi.SourceActioner).Actions()
+	acts := New(Params{}).(fi.SourceActioner).Actions()
 	for _, name := range []string{"append", "insert", "feedkeys", "yank"} {
 		if _, ok := acts[name]; !ok {
 			t.Errorf("no action %s", name)
@@ -150,5 +150,27 @@ func TestParams(t *testing.T) {
 	}
 	if err := fi.Decode(fi.Params{"history": 1}, &p); err == nil {
 		t.Error("the old name history is accepted")
+	}
+}
+
+func TestNewParams(t *testing.T) {
+	max := -1
+	h := host{max: &max}
+	for _, c := range []struct {
+		params fi.Params
+		want   int
+	}{
+		{nil, 30},
+		{fi.Params{"clipboardHistory": 10}, 10},
+	} {
+		max = -1
+		if err := New(Params{ClipboardHistory: 30}).Gather(context.Background(), h,
+			fi.GatherArgs{SourceParams: c.params},
+			func([]fi.Item) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if max != c.want {
+			t.Errorf("%v: max %d, want %d", c.params, max, c.want)
+		}
 	}
 }

@@ -51,8 +51,16 @@ type ActionData struct {
 // those of the value New returns, shared by the sessions.
 type Kind struct{ st *state }
 
-// New returns the kind, to add to the builder.
-func New() Kind { return Kind{st: &state{}} }
+// New returns the kind with p over DefaultParams (the zero fields of p are
+// the defaults), to add to the builder; the kind params of the options go
+// over them.
+func New(p Params) Kind {
+	d := DefaultParams()
+	if p.TrashCommand != nil {
+		d.TrashCommand = p.TrashCommand
+	}
+	return Kind{st: &state{p: d}}
+}
 
 func (Kind) Name() string { return "file" }
 

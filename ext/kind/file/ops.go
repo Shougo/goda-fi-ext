@@ -41,6 +41,8 @@ func DefaultParams() Params {
 // ddu.vim's clipboard and action history): the clipboard and what undo
 // takes back.
 type state struct {
+	// p are the params of New.
+	p       Params
 	mu      sync.Mutex
 	clip    clipboard
 	history []done
@@ -373,6 +375,9 @@ func (s *state) trash(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.Acti
 		return fi.ActionResult{Flags: fi.Persist}, nil
 	}
 	p := DefaultParams()
+	if s.p.TrashCommand != nil {
+		p.TrashCommand = s.p.TrashCommand
+	}
 	if err := fi.Decode(a.KindParams, &p); err != nil {
 		return fi.ActionResult{}, err
 	}

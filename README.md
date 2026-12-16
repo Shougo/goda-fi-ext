@@ -14,8 +14,12 @@ import (
 
 b.AddSource(filerec.New(filerec.Params{}))
 b.AddFilter(matchersubstring.New(matchersubstring.Params{}))
-b.AddKind(kindfile.New())
+b.AddKind(kindfile.New(kindfile.Params{}))
 ```
+
+Each extension with params takes them in New: those params are its
+defaults in the binary (a zero field is the default of the extension), and
+the params of the options (sourceParams, kindParams...) go over them.
 
 The UIs are [goda-fi-ui-ff.vim](https://github.com/Shougo/goda-fi-ui-ff.vim)
 and [goda-fi-ui-filer.vim](https://github.com/Shougo/goda-fi-ui-filer.vim).
@@ -70,6 +74,12 @@ call goda_fi#start(#{
       \ sources: ['register'],
       \ sourceParams: #{register: #{clipboardHistory: 100}},
       \ })
+```
+
+or in the binary:
+
+```go
+b.AddSource(register.New(register.Params{ClipboardHistory: 100}))
 ```
 
 ### app

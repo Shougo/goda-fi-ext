@@ -104,7 +104,7 @@ func (r *run) do(name string, items []fi.Item, params fi.Params, answers map[str
 
 func TestClipboard(t *testing.T) {
 	root := tree(t, "a.txt", "sub/b.txt", "dir/x/y.txt")
-	r := &run{t: t, k: New(), h: &host{}, root: root}
+	r := &run{t: t, k: New(Params{}), h: &host{}, root: root}
 	// Copied into sub (the directory of the item), and a directory.
 	r.do("copy", []fi.Item{item(filepath.Join(root, "a.txt")), item(filepath.Join(root, "dir"))}, nil, nil)
 	res := r.do("paste", []fi.Item{item(filepath.Join(root, "sub", "b.txt"))}, nil, nil)
@@ -146,7 +146,7 @@ func TestClipboard(t *testing.T) {
 
 func TestNewRenameDelete(t *testing.T) {
 	root := tree(t, "a.txt", "sub/")
-	r := &run{t: t, k: New(), h: &host{}, root: root}
+	r := &run{t: t, k: New(Params{}), h: &host{}, root: root}
 	res := r.do("newFile", []fi.Item{item(filepath.Join(root, "a.txt"))}, nil,
 		map[string][]any{"cwd_input": {"n.txt, d/ ,a.txt"}})
 	if got := files(t, root); got != "a.txt d/ n.txt sub/" {
@@ -233,6 +233,16 @@ func TestTrash(t *testing.T) {
 	}
 	if want := fmt.Sprint("goda_fi#kind#file#buffer_delete", []any{path}); !slices.Contains(h.calls, want) {
 		t.Errorf("calls: %q", h.calls)
+	}
+
+	// The trashCommand of New, without kindParams.
+	h.answers = map[string][]any{"confirm": {int64(1)}}
+	_, err = New(Params{TrashCommand: []string{"go", "nosuchcommand"}}).Actions()["trash"].Run(context.Background(), h, fi.ActionArgs{
+		Context: &fi.Context{Cwd: root, Path: root},
+		Items:   []fi.Item{item(path)},
+	})
+	if err == nil || !strings.HasPrefix(err.Error(), "go nosuchcommand "+path+": ") {
+		t.Errorf("New's trashCommand: %v", err)
 	}
 
 	// The command line in the error.

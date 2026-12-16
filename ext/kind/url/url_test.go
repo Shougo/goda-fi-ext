@@ -26,7 +26,7 @@ func (h *host) Cmd(context.Context, string) error            { return nil }
 func run(t *testing.T, name string, a fi.ActionArgs) (*host, fi.ActionResult) {
 	t.Helper()
 	h := &host{}
-	res, err := New().Actions()[name].Run(context.Background(), h, a)
+	res, err := New(Params{}).Actions()[name].Run(context.Background(), h, a)
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
@@ -50,7 +50,12 @@ func TestActions(t *testing.T) {
 	if !slices.Equal(h.calls, []string{"openbrowser#open[https://b.example]"}) {
 		t.Errorf("browse %q", h.calls)
 	}
-	if _, err := New().Actions()["browse"].Run(context.Background(), &host{},
+	h = &host{}
+	if _, err := New(Params{ExternalOpener: "openbrowser"}).Actions()["browse"].Run(context.Background(), h,
+		fi.ActionArgs{Items: items[1:]}); err != nil || !slices.Equal(h.calls, []string{"openbrowser#open[https://b.example]"}) {
+		t.Errorf("browse with New's params %v %q", err, h.calls)
+	}
+	if _, err := New(Params{}).Actions()["browse"].Run(context.Background(), &host{},
 		fi.ActionArgs{Items: items, KindParams: fi.Params{"externalOpener": "nope"}}); err == nil {
 		t.Error("an invalid externalOpener was accepted")
 	}
