@@ -2,6 +2,7 @@ package filter_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,6 +105,57 @@ func TestSorters(t *testing.T) {
 	its = append(its, fi.Item{Word: "status", Status: &fi.Status{Time: time.Now().Add(time.Hour).UnixMilli()}})
 	if got := run(t, sortermtime.New(), fi.FilterArgs{Items: its}); got != "status new mid old" {
 		t.Errorf("mtime: %q", got)
+	}
+}
+
+// The items that compare equal stay in their order, and the items given are
+// not changed.
+func TestSortersStable(t *testing.T) {
+	at := func(word, kind string, time int64) fi.Item {
+		return fi.Item{Word: word, Kind: kind, Status: &fi.Status{Time: time}}
+	}
+	in := []fi.Item{at("b", "1", 5), at("a", "2", 7), at("b", "3", 7), at("a", "4", 5)}
+	kinds := func(its []fi.Item) string {
+		var s string
+		for _, it := range its {
+			s += it.Kind
+		}
+		return s
+	}
+	for _, c := range []struct {
+		f    fi.Filter
+		want string
+	}{{sorteralpha.New(), "2413"}, {sortermtime.New(), "2314"}} {
+		out, err := c.f.Filter(context.Background(), nil, fi.FilterArgs{Items: in})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := kinds(out); got != c.want {
+			t.Errorf("%s: %s, want %s", c.f.Name(), got, c.want)
+		}
+		if got := kinds(in); got != "1234" {
+			t.Errorf("%s: the items given are now %s", c.f.Name(), got)
+		}
+	}
+}
+
+// BenchmarkSorters sorts 10000 files, as each key typed in the filter does.
+func BenchmarkSorters(b *testing.B) {
+	its := make([]fi.Item, 10000)
+	for i := range its {
+		// Mixed: 7919 and 10000 have no common factor.
+		n := i * 7919 % len(its)
+		its[i] = fi.Item{Word: fmt.Sprintf("src/pkg%d/file_%d.go", n%97, n), Status: &fi.Status{Time: int64(n + 1)}}
+	}
+	for _, f := range []fi.Filter{sorteralpha.New(), sortermtime.New()} {
+		b.Run(f.Name(), func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := f.Filter(context.Background(), nil, fi.FilterArgs{Items: its}); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }
 

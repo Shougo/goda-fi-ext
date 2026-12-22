@@ -19,7 +19,16 @@ func New() fi.Filter { return filter{} }
 func (filter) Name() string { return "sorteralpha" }
 
 func (filter) Filter(_ context.Context, _ sdk.Host, a fi.FilterArgs) ([]fi.Item, error) {
-	out := slices.Clone(a.Items)
-	slices.SortStableFunc(out, func(x, y fi.Item) int { return strings.Compare(x.Word, y.Word) })
+	// The indexes are sorted, not the items: an item is hundreds of bytes,
+	// and sorting moves what it sorts many times.
+	order := make([]int, len(a.Items))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(x, y int) int { return strings.Compare(a.Items[x].Word, a.Items[y].Word) })
+	out := make([]fi.Item, len(order))
+	for i, j := range order {
+		out[i] = a.Items[j]
+	}
 	return out, nil
 }

@@ -4,6 +4,7 @@
 package sortermtime
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"slices"
@@ -52,26 +53,21 @@ func (f *filter) time(it *fi.Item) int64 {
 }
 
 func (f *filter) Filter(_ context.Context, _ sdk.Host, a fi.FilterArgs) ([]fi.Item, error) {
+	// The times are sorted with the indexes of their items, not the items:
+	// an item is hundreds of bytes, and sorting moves what it sorts many
+	// times.
 	type timed struct {
-		t  int64
-		it fi.Item
+		t int64
+		i int
 	}
 	ts := make([]timed, len(a.Items))
 	for i := range a.Items {
-		ts[i] = timed{f.time(&a.Items[i]), a.Items[i]}
+		ts[i] = timed{f.time(&a.Items[i]), i}
 	}
-	slices.SortStableFunc(ts, func(x, y timed) int {
-		switch {
-		case x.t > y.t:
-			return -1
-		case x.t < y.t:
-			return 1
-		}
-		return 0
-	})
+	slices.SortStableFunc(ts, func(x, y timed) int { return cmp.Compare(y.t, x.t) })
 	out := make([]fi.Item, len(ts))
 	for i, t := range ts {
-		out[i] = t.it
+		out[i] = a.Items[t.i]
 	}
 	return out, nil
 }
