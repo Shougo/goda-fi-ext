@@ -39,8 +39,10 @@ endfunction
 
 " The buffer of the file {path} (-1: none).
 function! s:buffer_of(path) abort
-  " bufnr() matches parts of names: only a buffer of this very name.
-  return bufexists(a:path) ? bufnr(a:path) : -1
+  " bufnr() takes the name for a pattern: "a" is the buffer "ab" when that is
+  " listed and "a" is not (deleted by :bdelete, say), "[id].js" is "d.js".
+  " bufadd() gives the buffer of this very name when there is one.
+  return a:path !=# '' && bufexists(a:path) ? bufadd(a:path) : -1
 endfunction
 
 " Is the buffer of the file {path} modified?
@@ -98,9 +100,7 @@ function! s:bufnr(t) abort
   if get(a:t, 'bufNr', 0) > 0 && bufexists(a:t.bufNr)
     return a:t.bufNr
   endif
-  " bufnr() matches parts of names: only a buffer of this very name.
-  let path = get(a:t, 'path', '')
-  return path !=# '' && bufexists(path) ? bufnr(path) : -1
+  return s:buffer_of(get(a:t, 'path', ''))
 endfunction
 
 " :{command} {path}, creating its directory when asked to.
