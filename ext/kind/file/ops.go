@@ -216,7 +216,8 @@ func (s *state) toClipboard(action string) func(context.Context, sdk.Host, fi.Ac
 
 // overwrite is where src goes when dest is there already, as
 // ddu-kind-file's checkOverwrite asks: dest (Force), src when dest is
-// newer (Time: nothing), dest + "_", nothing, or a name typed.
+// newer (Time: nothing), dest + "_", nothing, or a name typed (asked again
+// when they are there too).
 func overwrite(ctx context.Context, h sdk.Host, src, dest string) (string, error) {
 	sst, err := os.Lstat(src)
 	if err != nil {
@@ -237,17 +238,20 @@ func overwrite(ctx context.Context, h sdk.Host, src, dest string) (string, error
 		}
 		return "", nil
 	case 3:
-		return dest + "_", nil
+		return overwrite(ctx, h, src, dest+"_")
 	case 5:
 		completion := "file"
 		if sst.IsDir() {
 			completion = "dir"
 		}
 		name, err := input(ctx, h, "", "Please input a new name: "+dest+" -> ", dest, completion)
-		if err != nil || name == dest {
+		if err != nil || name == "" || name == dest {
 			return "", err
 		}
-		return name, nil
+		if !filepath.IsAbs(name) {
+			name = filepath.Join(filepath.Dir(dest), name)
+		}
+		return overwrite(ctx, h, src, name)
 	}
 	return "", nil
 }
@@ -274,6 +278,7 @@ func (s *state) pasteFiles(ctx context.Context, h sdk.Host, cwd string, clip cli
 		if dest == "" {
 			continue
 		}
+		record := true
 		switch clip.action {
 		case "link":
 			if exists(dest) {
@@ -294,11 +299,19 @@ func (s *state) pasteFiles(ctx context.Context, h sdk.Host, cwd string, clip cli
 			}
 			_, _ = script.Call(ctx, h, "goda_fi#kind#file#buffer_rename", src, dest)
 		default:
+			if sameFile(src, dest) {
+				message(ctx, h, src+" and "+dest+" are the same file.")
+				continue
+			}
+			// Undone, a copy is removed: not with what was there before.
+			record = !exists(dest)
 			if err := safeAction("copy", src, dest); err != nil {
 				return fi.ActionResult{}, err
 			}
 		}
-		history = append(history, done{name: clip.action, src: src, dest: dest})
+		if record {
+			history = append(history, done{name: clip.action, src: src, dest: dest})
+		}
 		search = dest
 	}
 	s.record(history)
@@ -425,6 +438,15 @@ func (s *state) rename(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.Act
 		if !filepath.IsAbs(dest) {
 			dest = filepath.Join(cwd, dest)
 		}
+		// (The same file: only its case changes, where it is ignored.)
+		if !sameEntry(path, dest) {
+			if dest, err = overwrite(ctx, h, path, dest); err != nil {
+				return fi.ActionResult{}, err
+			}
+			if dest == "" {
+				continue
+			}
+		}
 		if err := safeAction("rename", path, dest); err != nil {
 			return fi.ActionResult{}, err
 		}
@@ -514,11 +536,22 @@ func (s *state) undo(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.Actio
 	for _, d := range slices.Backward(history) {
 		switch d.name {
 		case "copy", "link", "newFile", "newDirectory":
-			if err := os.RemoveAll(d.dest); err != nil {
+			remove := os.RemoveAll
+			if strings.HasPrefix(d.name, "new") {
+				// Not a directory where files were made since.
+				remove = os.Remove
+			}
+			if err := remove(d.dest); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return fi.ActionResult{}, err
 			}
 			search = filepath.Dir(d.dest)
 		case "move", "rename":
+			if exists(d.src) && !sameEntry(d.dest, d.src) {
+				// Another file has its place: it can be undone later.
+				message(ctx, h, d.src+" already exists.")
+				redo = append(redo, d)
+				continue
+			}
 			if err := move(d.dest, d.src); err != nil {
 				return fi.ActionResult{}, err
 			}
@@ -533,39 +566,102 @@ func (s *state) undo(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.Actio
 }
 
 // safeAction renames, moves or copies src to dest, as ddu-kind-file's: a
-// dest there is replaced (src may be dest: renamed aside first).
+// dest there is replaced (src may be dest).
 func safeAction(action, src, dest string) error {
 	if !isDir(filepath.Dir(dest)) {
 		return fmt.Errorf("%s is not a directory", filepath.Dir(dest))
 	}
-	if action != "copy" && exists(dest) {
-		temp := src + "___"
+	if action == "copy" {
+		return copyPath(src, dest)
+	}
+	mv := move
+	if action == "rename" {
+		mv = os.Rename
+	}
+	if !exists(dest) {
+		return mv(src, dest)
+	}
+	switch {
+	case sameEntry(src, dest):
+		// Aside first: a rename to another case of the name, or to a hard
+		// link of the file, does nothing otherwise.
+		temp := aside(src)
 		if err := os.Rename(src, temp); err != nil {
 			return err
 		}
 		if exists(dest) {
-			if err := os.RemoveAll(dest); err != nil {
+			if err := os.Remove(dest); err != nil {
 				return err
 			}
 		}
-		src = temp
+		return os.Rename(temp, dest)
+	case under(src, dest):
+		return fmt.Errorf("cannot replace %s, which %s is in", dest, src)
+	case under(dest, src):
+		return fmt.Errorf("cannot move %s into itself", src)
+	case isLink(src) && sameFile(src, dest):
+		return fmt.Errorf("cannot replace %s, which %s links to", dest, src)
 	}
-	switch action {
-	case "rename":
-		return os.Rename(src, dest)
-	case "move":
-		return move(src, dest)
+	// dest is removed once src has its place.
+	temp := aside(dest)
+	if err := os.Rename(dest, temp); err != nil {
+		return err
 	}
-	return copyPath(src, dest)
+	err := mv(src, dest)
+	if err != nil && !exists(dest) {
+		return errors.Join(err, os.Rename(temp, dest))
+	}
+	return errors.Join(err, os.RemoveAll(temp))
 }
 
-// move renames src to dest, or copies it and removes it (another device).
+// aside is a name beside path that no file has.
+func aside(path string) string {
+	name := path + "___"
+	for exists(name) {
+		name += "_"
+	}
+	return name
+}
+
+// sameFile reports whether a and b are the same file (links followed).
+func sameFile(a, b string) bool { return same(os.Stat, a, b) }
+
+// sameEntry is sameFile, a link not followed: another case of the name where
+// it is ignored, or a hard link.
+func sameEntry(a, b string) bool { return same(os.Lstat, a, b) }
+
+func same(stat func(string) (fs.FileInfo, error), a, b string) bool {
+	ast, err := stat(a)
+	if err != nil {
+		return false
+	}
+	bst, err := stat(b)
+	return err == nil && os.SameFile(ast, bst)
+}
+
+func isLink(path string) bool {
+	st, err := os.Lstat(path)
+	return err == nil && st.Mode()&fs.ModeSymlink != 0
+}
+
+// under reports whether path is in the directory dir.
+func under(path, dir string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// move renames src to dest, which is not there, or copies it and removes it
+// (another device).
 func move(src, dest string) error {
 	if err := os.Rename(src, dest); err == nil {
 		return nil
 	}
+	if under(dest, src) {
+		return fmt.Errorf("cannot move %s into itself", src)
+	}
 	if err := copyPath(src, dest); err != nil {
-		return err
+		// Not a part of it.
+		return errors.Join(err, os.RemoveAll(dest))
 	}
 	return os.RemoveAll(src)
 }
@@ -601,6 +697,12 @@ func copyPath(src, dest string) error {
 			}
 		}
 		return nil
+	case !st.Mode().IsRegular():
+		// (Reading a named pipe would wait for ever.)
+		return fmt.Errorf("cannot copy %s: not a file", src)
+	case sameFile(src, dest):
+		// Truncated before it is read.
+		return fmt.Errorf("%s and %s are the same file", src, dest)
 	}
 	in, err := os.Open(src)
 	if err != nil {

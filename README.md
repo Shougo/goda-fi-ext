@@ -144,10 +144,10 @@ The actions of the filer, done by the binary, asked in Vim (`input()`,
 | clipYank | the paths to the register `"+`, for clipCopy and clipMove (another Vim) |
 | clipCopy, clipMove | the files of the register `"+` |
 | newFile, newDirectory | files (comma separated; "name/" is a directory), directories |
-| rename, edit | the items: a new name is asked for each |
+| rename, edit | the items: a new name is asked for each; one there already: asked as paste |
 | delete | (asked) |
 | trash | (asked) with kindParams trashCommand (`["gio", "trash"]`) |
-| undo | takes back the last copy, move, link, rename, newFile or newDirectory |
+| undo | takes back the last copy (not one over a file or a directory there already), move, link, rename, newFile or newDirectory (once empty) |
 | executeSystem | opens the file with the program of the system (params: method, "" for the one of the system, "nvim-open", "kioclient" or "gio" for a desktop file ("kioclient exec", "gio launch"), or a command: "xdg-open", "open", "wslview", "dex", ...); the program is not stopped with Vim |
 
 The clipboard and undo are shared by the sessions; the buffers of the files
