@@ -98,7 +98,7 @@ func (s source) Gather(ctx context.Context, h sdk.Host, a fi.GatherArgs, emit fu
 
 // Actions are those of the kind "word" that use the texts: then the texts go
 // first in the history.
-func (source) Actions() map[string]fi.Action {
+func (s source) Actions() map[string]fi.Action {
 	acts := word.New().Actions()
 	out := map[string]fi.Action{}
 	for _, name := range []string{"append", "insert", "feedkeys", "yank"} {
@@ -112,7 +112,7 @@ func (source) Actions() map[string]fi.Action {
 			if err != nil {
 				return res, err
 			}
-			var p Params
+			p := s.p
 			if err := fi.Decode(a.SourceParams, &p); err != nil || p.ClipboardHistory <= 0 {
 				return res, err
 			}

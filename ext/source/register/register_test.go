@@ -109,7 +109,8 @@ func (h useHost) Call(_ context.Context, fn string, args ...any) (any, error) {
 }
 
 func TestActionsUseHistory(t *testing.T) {
-	acts := New(Params{}).(fi.SourceActioner).Actions()
+	actions := func(p Params) map[string]fi.Action { return New(p).(fi.SourceActioner).Actions() }
+	acts := actions(Params{})
 	for _, name := range []string{"append", "insert", "feedkeys", "yank"} {
 		if _, ok := acts[name]; !ok {
 			t.Errorf("no action %s", name)
@@ -120,15 +121,19 @@ func TestActionsUseHistory(t *testing.T) {
 		{Word: "~: c", Action: word.ActionData{Text: "c", RegType: "V"}},
 	}
 	for _, tc := range []struct {
+		p      Params
 		params fi.Params
 		used   []string
 	}{
-		{fi.Params{"clipboardHistory": 10}, []string{"a\\nb", "c"}},
-		{nil, nil},
+		{Params{}, fi.Params{"clipboardHistory": 10}, []string{"a\\nb", "c"}},
+		{Params{}, nil, nil},
+		// The params of New.
+		{Params{ClipboardHistory: 10}, nil, []string{"a\\nb", "c"}},
+		{Params{ClipboardHistory: 10}, fi.Params{"clipboardHistory": 0}, nil},
 	} {
 		var calls, used []string
 		h := useHost{calls: &calls, used: &used}
-		if _, err := acts["append"].Run(context.Background(), h, fi.ActionArgs{
+		if _, err := actions(tc.p)["append"].Run(context.Background(), h, fi.ActionArgs{
 			Context: &fi.Context{}, SourceParams: tc.params, Items: items,
 		}); err != nil {
 			t.Fatal(err)
